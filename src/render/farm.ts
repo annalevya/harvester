@@ -21,6 +21,7 @@ import {
   withDropShadow,
 } from './canvas';
 import {
+  drawBackdrop,
   drawBuilding,
   drawGrass,
   drawSky,
@@ -43,7 +44,7 @@ import {
   drawWeatherIcon,
   sprite,
 } from './sprites';
-import type { SKRSContext2D } from '@napi-rs/canvas';
+import type { Image, SKRSContext2D } from '@napi-rs/canvas';
 import type { AnimalForm, AnimalPalette } from '../config/gameplay/schemas';
 
 /**
@@ -130,27 +131,39 @@ export async function renderFarm(input: FarmRenderInput): Promise<Buffer> {
   const random = seededRandom(seedFrom(input.view.farmId));
 
   drawSky(ctx, width, horizon, palette, weather);
-  drawGrass(ctx, width, horizon, height, palette);
-  // Décor de saison SUR l'herbe, avant le chemin et les bâtiments qui le
-  // recouvrent naturellement. Graine dérivée de la ferme mais distincte de
-  // celle des bâtiments : ajouter une feuille ne doit pas déplacer la grange.
-  drawSeasonalGroundDecor(ctx, {
-    width,
-    horizon,
-    height,
-    season,
-    weather,
-    exclusion: {
-      x: boardX - FENCE_MARGIN - 14,
-      y: boardY - FENCE_MARGIN - 24,
-      width: boardWidth + (FENCE_MARGIN + 14) * 2,
-      height: boardHeight + (FENCE_MARGIN + 14) * 2 + 10,
-    },
-    random: seededRandom(seedFrom(`${input.view.farmId}:decor`)),
-  });
+  // Prairie peinte de la saison si elle existe. Un thème acheté garde la main :
+  // ses couleurs d'herbe sont ce que le joueur a payé.
+  const painted = !themed && (await drawBackdrop(ctx, width, horizon, height, season));
+  if (!painted) {
+    drawGrass(ctx, width, horizon, height, palette);
+    // Décor de saison SUR l'herbe, avant le chemin et les bâtiments qui le
+    // recouvrent naturellement. Graine dérivée de la ferme mais distincte de
+    // celle des bâtiments : ajouter une feuille ne doit pas déplacer la grange.
+    // La prairie peinte porte déjà le sien.
+    drawSeasonalGroundDecor(ctx, {
+      width,
+      horizon,
+      height,
+      season,
+      weather,
+      exclusion: {
+        x: boardX - FENCE_MARGIN - 14,
+        y: boardY - FENCE_MARGIN - 24,
+        width: boardWidth + (FENCE_MARGIN + 14) * 2,
+        height: boardHeight + (FENCE_MARGIN + 14) * 2 + 10,
+      },
+      random: seededRandom(seedFrom(`${input.view.farmId}:decor`)),
+    });
+  }
   drawPath(ctx, width, boardY + boardHeight + FENCE_MARGIN + 14);
+  const buildingSprites = new Map<string, Image>();
+  for (const building of input.buildingsPreview ?? []) {
+    const image = await sprite('buildings', building.key);
+    if (image) buildingSprites.set(building.key, image);
+  }
   drawBuildings(ctx, {
     buildings: input.buildingsPreview ?? [],
+    sprites: buildingSprites,
     width,
     boardX,
     boardY,
@@ -205,22 +218,19 @@ export async function renderFarm(input: FarmRenderInput): Promise<Buffer> {
 
     if (plot.crop) {
       const stageIndex = STAGE_INDEX[plot.crop.growth.stage] ?? 1;
-      const cropSprite = await sprite('crops', `${plot.crop.key}_${stageIndex}`);
-      if (cropSprite) {
-        ctx.drawImage(cropSprite, x, y, size, size);
-      } else {
-        drawPlotCrop(ctx, {
-          x,
-          y,
-          size,
-          stage: stageIndex,
-          skin: cropSkin(catalog.crops.get(plot.crop.key)),
-          ready: plot.crop.growth.ready,
-          withered: plot.crop.growth.withered,
-          seed: plot.slot,
-          mutation: plot.crop.mutation,
-        });
-      }
+      // Sprite ou silhouette, la mutation et l'état fané se voient pareil.
+      drawPlotCrop(ctx, {
+        x,
+        y,
+        size,
+        stage: stageIndex,
+        skin: cropSkin(catalog.crops.get(plot.crop.key)),
+        ready: plot.crop.growth.ready,
+        withered: plot.crop.growth.withered,
+        seed: plot.slot,
+        mutation: plot.crop.mutation,
+        image: await sprite('crops', `${plot.crop.key}_${stageIndex}`),
+      });
 
       // Badges : uniquement ce sur quoi le joueur peut agir.
       if (plot.crop.growth.ready) {
@@ -660,6 +670,7 @@ function drawBuildings(
   ctx: SKRSContext2D,
   options: {
     buildings: Array<{ key: string; tier: number }>;
+    sprites: ReadonlyMap<string, Image>;
     width: number;
     boardX: number;
     boardY: number;
@@ -698,7 +709,14 @@ function drawBuildings(
     const room = Math.max(0, (space - size) / 2);
     const jitter = (options.random() - 0.5) * Math.min(20, room * 2);
     const jitterY = (options.random() - 0.5) * 18;
-    drawBuilding(ctx, building.key, slot.center - size / 2 + jitter, slot.y + jitterY, size);
+    drawBuilding(
+      ctx,
+      building.key,
+      slot.center - size / 2 + jitter,
+      slot.y + jitterY,
+      size,
+      options.sprites.get(building.key),
+    );
   }
 }
 
@@ -795,8 +813,12 @@ function drawDepletedSoil(ctx: SKRSContext2D, x: number, y: number, size: number
  *  - `ancient` : teinte sépia dorée et halo chaud, comme une relique.
  * Les deux dernières passent par une toile hors écran : c'est ce qui permet
  * de traiter n'importe quelle silhouette sans toucher à `drawCrop`.
+ *
+ * Avec un sprite (`image`), le PNG prend la place de la silhouette et reçoit
+ * les mêmes traitements. Un sprite ne sait pas se faner : il est alors teinté
+ * de brun, sinon une culture perdue s'afficherait en pleine santé.
  */
-function drawPlotCrop(
+export function drawPlotCrop(
   ctx: SKRSContext2D,
   options: {
     x: number;
@@ -808,6 +830,7 @@ function drawPlotCrop(
     withered: boolean;
     seed: number;
     mutation: string;
+    image?: Image;
   },
 ): void {
   const { x, y, size } = options;
@@ -832,6 +855,29 @@ function drawPlotCrop(
     withered: options.withered,
     seed: options.seed,
   };
+  const paint = (target: SKRSContext2D, at: typeof cropOptions): void => {
+    if (!options.image) {
+      drawCrop(target, at);
+      return;
+    }
+    if (!options.withered) {
+      target.drawImage(options.image, at.x, at.y, at.size, at.size);
+      return;
+    }
+    // Fané : la luminosité du sprite garde le dessin lisible, la teinte devient
+    // celle de la paille. Un simple voile ne suffit pas sur un vert vif. Le
+    // mélange « couleur » peint aussi le transparent : on recoupe au sprite.
+    const faded = offscreen(at.size, at.size);
+    faded.ctx.drawImage(options.image, 0, 0, at.size, at.size);
+    faded.ctx.globalCompositeOperation = 'color';
+    faded.ctx.fillStyle = '#9a7442';
+    faded.ctx.fillRect(0, 0, at.size, at.size);
+    faded.ctx.globalCompositeOperation = 'destination-in';
+    faded.ctx.drawImage(options.image, 0, 0, at.size, at.size);
+    faded.ctx.globalCompositeOperation = 'source-over';
+    tintCanvas(faded.canvas, 'rgba(60,40,20,0.18)');
+    target.drawImage(faded.canvas, at.x, at.y, at.size, at.size);
+  };
 
   const decorated =
     !options.withered && (options.mutation === 'rainbow' || options.mutation === 'ancient');
@@ -840,7 +886,7 @@ function drawPlotCrop(
     ctx.beginPath();
     ctx.rect(clip.x, clip.y, clip.width, clip.height);
     ctx.clip();
-    drawCrop(ctx, cropOptions);
+    paint(ctx, cropOptions);
     ctx.restore();
     return;
   }
@@ -848,7 +894,7 @@ function drawPlotCrop(
   // Toile hors écran de la taille du clip : la plante y est dessinée avec le
   // même décalage, puis habillée et recopiée d'un bloc.
   const layer = offscreen(clip.width, clip.height);
-  drawCrop(layer.ctx, { ...cropOptions, x: drawX - clip.x, y: drawY - clip.y });
+  paint(layer.ctx, { ...cropOptions, x: drawX - clip.x, y: drawY - clip.y });
 
   if (options.mutation === 'ancient') {
     const glow = ctx.createRadialGradient(

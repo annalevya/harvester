@@ -113,28 +113,51 @@ assets/
 │   │   └── wheat_5.png             Stade 5 : prête à récolter
 │   ├── animals/
 │   │   └── chicken.png             Nom = clé de animals.json  (images /animals et pied de page de /farm)
+│   ├── buildings/
+│   │   └── barn.png                Nom = clé de buildings.json (décor de /farm, icône des enclos de /animals)
 │   ├── pets/
 │   │   └── fox.png                 Nom = clé de game/pets.ts  (badge du compagnon sur /farm)
+│   ├── scenery/
+│   │   └── summer.png              Prairie de la saison (spring, summer, autumn, winter) : /farm et /animals
 │   └── tiles/
 │       └── soil.png                Parcelle labourée           (image /farm)
 ```
 
-Les dossiers `sprites/buildings/`, `sprites/weather/`, `sprites/ui/` et
-`banners/` existent (fichiers `.gitkeep`) et `tiles/soil_dry.png` /
-`tiles/locked.png` sont cités dans l'en-tête de `sprites.ts`, mais **aucun rendu
-ne les résout aujourd'hui** : bâtiments, météo, sol épuisé et parcelles
-verrouillées sont dessinés en vectoriel quoi qu'il arrive, et y déposer un PNG
-n'a pas d'effet. La carte postale (`/postcard`) est entièrement procédurale
-elle aussi — elle passe par `drawCrop` et `drawAnimalForm`, pas par l'atlas.
+Les dossiers `sprites/weather/`, `sprites/ui/` et `banners/` existent (fichiers
+`.gitkeep`) et `tiles/soil_dry.png` / `tiles/locked.png` sont cités dans
+l'en-tête de `sprites.ts`, mais **aucun rendu ne les résout aujourd'hui** :
+météo, sol épuisé et parcelles verrouillées sont dessinés en vectoriel quoi
+qu'il arrive, et y déposer un PNG n'a pas d'effet. La carte postale
+(`/postcard`) est entièrement procédurale elle aussi : elle passe par
+`drawCrop` et `drawAnimalForm`, pas par l'atlas.
+
+**Ce qu'un sprite ne sait pas faire seul, le rendu le fait pour lui :**
+
+- **Culture fanée** : le sprite du stade 5 est repeint en teinte paille (mélange
+  « couleur » qui garde sa luminosité). Sans cela, une culture perdue
+  s'afficherait en pleine santé.
+- **Mutations** : géante, irisée et ancienne s'appliquent au sprite comme à la
+  silhouette (`drawPlotCrop` reçoit l'image à la place de `drawCrop`).
+- **Animaux** : le sprite regarde à droite ; il est retourné quand la bête
+  regarde à gauche, et le « zz » du sommeil est posé par-dessus (un sprite n'a
+  pas d'œil à fermer). Les pastilles et la marque de variante restent
+  vectorielles.
+- **Prairie** : le ciel reste celui de `drawSky`, qui suit la météo. L'image
+  doit donc être **transparente au-dessus de la ligne des collines** ; son
+  bord haut est posé 24 px au-dessus de l'horizon, et elle couvre jusqu'en
+  bas, recadrée sur les côtés. Un **thème acheté** garde la priorité sur
+  `/farm` : la prairie n'est posée que sans thème. Le décor de saison
+  vectoriel (fleurs, feuilles, neige) n'est dessiné qu'à défaut de prairie.
 
 **Règles :**
 
 | Contrainte | Valeur | Pourquoi |
 |---|---|---|
 | Format | PNG 32 bits avec alpha | transparence indispensable pour superposer plante et terre |
-| Taille des tuiles | 96 × 96 px | `balance.render.farm.tileSize` ; le renderer redimensionne au besoin |
-| Taille des animaux | 96 × 96 px | même grille que les cultures |
-| Poids par fichier | < 60 Ko | une ferme 8×8 charge jusqu'à 64 sprites |
+| Taille des tuiles | 96 × 96 px affichés, 192 × 192 px conseillés | `balance.render.farm.tileSize` ; le double reste net une fois réduit |
+| Taille des animaux et bâtiments | carré, comme les cultures | posés en bas de leur carré, ombre portée dessinée par le rendu |
+| Prairie | ≥ 1 100 px de large, PNG avec alpha | seule exception au poids : 4 fichiers chargés une fois, gardés en cache |
+| Poids par fichier | ≤ 60 Ko | une ferme 8×8 charge jusqu'à 64 sprites |
 | Nom de fichier | `snake_case`, exactement la clé de configuration | la résolution est automatique, aucune table de correspondance |
 
 Une culture sans sprite au stade demandé retombe silencieusement sur le rendu

@@ -23,6 +23,7 @@ const log = moduleLogger('sprites');
  *   assets/sprites/crops/<cropKey>_<stage>.png     stage = 1..5
  *   assets/sprites/animals/<animalKey>.png
  *   assets/sprites/buildings/<buildingKey>.png
+ *   assets/sprites/scenery/<season>.png            prairie de fond, ciel transparent
  *   assets/sprites/tiles/soil.png, soil_dry.png, locked.png
  *   assets/sprites/weather/<weather>.png
  *
@@ -1179,7 +1180,7 @@ function drawBandage(ctx: SKRSContext2D, x: number, y: number, size: number): vo
 }
 
 /** « zz » au-dessus de la tête : deux lettres, pas une bulle. */
-function drawSleep(ctx: SKRSContext2D, x: number, y: number, size: number): void {
+export function drawSleep(ctx: SKRSContext2D, x: number, y: number, size: number): void {
   const px = Math.max(8, Math.round(size * 0.18));
   ctx.font = font(px, 'bold');
   ctx.textBaseline = 'top';

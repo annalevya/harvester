@@ -1,5 +1,6 @@
-import type { SKRSContext2D } from '@napi-rs/canvas';
+import type { Image, SKRSContext2D } from '@napi-rs/canvas';
 import { lighten, verticalGradient } from './canvas';
+import { sprite } from './sprites';
 
 /**
  * Décor commun aux scènes d'extérieur : ciel, herbe, voile météo, bâtiments.
@@ -128,6 +129,32 @@ export function drawGrass(
 }
 
 /**
+ * Prairie peinte de la saison (`assets/sprites/scenery/<saison>.png`), à la
+ * place de l'herbe vectorielle. Le ciel reste celui de `drawSky`, qui suit la
+ * météo : le haut de l'image est transparent au-dessus de la ligne des
+ * collines, qui dépassent un peu au-dessus de l'horizon.
+ *
+ * L'image couvre toute la largeur et descend jusqu'en bas (recadrée sur les
+ * côtés si besoin). Renvoie `false` sans rien dessiner quand le fichier
+ * manque : l'appelant pose alors l'herbe vectorielle et son décor.
+ */
+export async function drawBackdrop(
+  ctx: SKRSContext2D,
+  width: number,
+  horizon: number,
+  height: number,
+  season: string,
+): Promise<boolean> {
+  const image = await sprite('scenery', season);
+  if (!image) return false;
+  const top = horizon - 24;
+  const scale = Math.max(width / image.width, (height - top) / image.height);
+  const drawWidth = image.width * scale;
+  ctx.drawImage(image, (width - drawWidth) / 2, top, drawWidth, image.height * scale);
+  return true;
+}
+
+/**
  * Voile météo : pluie, neige ou chaleur par-dessus la scène. À appeler AVANT
  * les panneaux de texte, sinon les libellés sortent striés de pluie.
  */
@@ -175,12 +202,31 @@ export function drawWeatherOverlay(ctx: SKRSContext2D, width: number, height: nu
 // BÂTIMENTS — ce que le joueur a construit, enfin visible
 // ---------------------------------------------------------------------------
 
-/** Petit bâtiment vectoriel, identifié par sa clé de `buildings.json` ; remise générique sinon. */
-export function drawBuilding(ctx: SKRSContext2D, key: string, x: number, y: number, size: number): void {
+/**
+ * Petit bâtiment, identifié par sa clé de `buildings.json` : son sprite
+ * (`assets/sprites/buildings/<clé>.png`) quand l'appelant l'a chargé, sinon le
+ * dessin vectoriel, ou une remise générique pour une clé sans dessin.
+ *
+ * L'image est passée par l'appelant plutôt que chargée ici : le décor de la
+ * ferme place ses bâtiments dans une boucle synchrone.
+ */
+export function drawBuilding(
+  ctx: SKRSContext2D,
+  key: string,
+  x: number,
+  y: number,
+  size: number,
+  image?: Image,
+): void {
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.beginPath();
   ctx.ellipse(x + size / 2, y + size * 0.97, size * 0.34, size * 0.07, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (image) {
+    ctx.drawImage(image, x, y, size, size);
+    return;
+  }
 
   switch (key) {
     case 'house':

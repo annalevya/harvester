@@ -16,6 +16,7 @@ import {
   withDropShadow,
 } from './canvas';
 import {
+  drawBackdrop,
   drawBuilding,
   drawGrass,
   drawSky,
@@ -28,6 +29,7 @@ import {
   drawAnimal,
   drawAnimalForm,
   drawBadge,
+  drawSleep,
   drawVariantMark,
   drawWeatherIcon,
   sprite,
@@ -172,7 +174,9 @@ export async function renderAnimals(input: AnimalsRenderInput): Promise<Buffer> 
   const gap = 14;
 
   drawSky(ctx, width, horizon, palette, input.weather);
-  drawGrass(ctx, width, horizon, height, palette);
+  if (!(await drawBackdrop(ctx, width, horizon, height, input.season))) {
+    drawGrass(ctx, width, horizon, height, palette);
+  }
 
   // --- Enclos ------------------------------------------------------------
   const cells = layoutPens(input.buildings.length, {
@@ -347,7 +351,7 @@ async function drawPen(ctx: SKRSContext2D, options: PenOptions): Promise<number>
   // Étiquette : bâtiment, nom, palier, occupation
   const labelHeight = 34;
   const iconSize = 30;
-  drawBuilding(ctx, building.key, cell.x + 12, cell.y + 4, iconSize);
+  drawBuilding(ctx, building.key, cell.x + 12, cell.y + 4, iconSize, await sprite('buildings', building.key));
   const occupancy = `${building.used}/${building.capacity}`;
   ctx.font = font(13, 'bold');
   const occupancyWidth = ctx.measureText(occupancy).width + 16;
@@ -447,10 +451,22 @@ async function drawResident(
   const variant = animal.variant ?? 'normal';
   const image = await sprite('animals', animal.animalKey);
   if (image) {
-    ctx.drawImage(image, x, y, size, size);
+    // Les sprites regardent tous à droite : le miroir suit `facing`, comme la
+    // silhouette, pour que deux bêtes voisines ne soient pas des copies.
+    if (box.facing === -1) {
+      ctx.save();
+      ctx.translate(x + size, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(image, 0, 0, size, size);
+      ctx.restore();
+    } else {
+      ctx.drawImage(image, x, y, size, size);
+    }
     // Un sprite PNG ne se reteinte pas : la marque (étincelles, étoile)
     // reste le signe de la variante.
     drawVariantMark(ctx, { x, y, size, variant, seed: box.seed });
+    // Ni œil à fermer : le « zz » reste le seul signe du sommeil.
+    if (flags.sleeping) drawSleep(ctx, x + size * 0.72, y + size * 0.02, size);
   } else if (animal.form && animal.palette) {
     drawAnimalForm(ctx, {
       x,
