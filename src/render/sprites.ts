@@ -35,7 +35,7 @@ const log = moduleLogger('sprites');
  * ligne de code.
  */
 
-const SPRITES_DIR = resolve(env.ASSETS_DIR, 'sprites');
+const SPRITES_DIR = env.SPRITES_DIR ? resolve(env.SPRITES_DIR) : resolve(env.ASSETS_DIR, 'sprites');
 const cache = new Map<string, Image | null>();
 
 /** Charge un sprite ; `null` mémorisé si absent, pour ne pas retenter à chaque rendu. */

@@ -150,6 +150,10 @@ const envSchema = z.object({
   // de la mémoire : chaque worker charge sa propre copie de la configuration.
   RENDER_WORKERS: intFromEnv(0, 8, 2),
   ASSETS_DIR: z.string().default('./assets'),
+  // Dossier des sprites PNG, `<ASSETS_DIR>/sprites` par défaut. Les tests le
+  // pointent vers un dossier vide : ils vérifient le dessin vectoriel, quelles
+  // que soient les images déposées sur la machine (docs/05-pipeline-assets.md).
+  SPRITES_DIR: z.string().optional(),
 
   // --- Intégrations ---
   TOPGG_TOKEN: z.string().optional(),

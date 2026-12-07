@@ -133,7 +133,10 @@ export async function renderFarm(input: FarmRenderInput): Promise<Buffer> {
   drawSky(ctx, width, horizon, palette, weather);
   // Prairie peinte de la saison si elle existe. Un thème acheté garde la main :
   // ses couleurs d'herbe sont ce que le joueur a payé.
-  const painted = !themed && (await drawBackdrop(ctx, width, horizon, height, season));
+  // Lisière juste au-dessus de la clôture : les bâtiments, posés à côté du
+  // champ, sont alors sur l'herbe et non devant les arbres du fond.
+  const meadowY = boardY - FENCE_MARGIN - 6;
+  const painted = !themed && (await drawBackdrop(ctx, width, meadowY, height, season));
   if (!painted) {
     drawGrass(ctx, width, horizon, height, palette);
     // Décor de saison SUR l'herbe, avant le chemin et les bâtiments qui le

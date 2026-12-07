@@ -22,6 +22,13 @@ for (const [key, value] of Object.entries(PLACEHOLDERS)) {
   if (!process.env[key]) process.env[key] = value;
 }
 
+// Sprites : un dossier qui n'existe pas, IMPOSÉ et non « si absent ». Le
+// serveur garde ses images peintes dans assets/sprites/ ; sans cela, les tests
+// de rendu lancés sur cette machine (ou dans le build Docker, qui copie tout le
+// dossier) compareraient des images peintes au lieu du dessin vectoriel.
+// Le chemin image est couvert à part, sprites simulés (render-sprites.test.ts).
+process.env.SPRITES_DIR = '.tests-sans-sprites';
+
 // Marque le fichier comme module : sans cela TypeScript le traite comme un
 // script global, et deux préambules déclarant `PLACEHOLDERS` entrent en conflit.
 export {};

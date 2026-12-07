@@ -174,7 +174,7 @@ export async function renderAnimals(input: AnimalsRenderInput): Promise<Buffer> 
   const gap = 14;
 
   drawSky(ctx, width, horizon, palette, input.weather);
-  if (!(await drawBackdrop(ctx, width, horizon, height, input.season))) {
+  if (!(await drawBackdrop(ctx, width, pensTop, height, input.season))) {
     drawGrass(ctx, width, horizon, height, palette);
   }
 

@@ -129,28 +129,37 @@ export function drawGrass(
 }
 
 /**
+ * Lisière d'une prairie peinte : le bas de la rangée d'arbres du fond, en
+ * fraction de la hauteur de l'image. Convention des fichiers `scenery/` (la
+ * préparation ajoute en haut des rangées transparentes pour la respecter).
+ */
+export const BACKDROP_MEADOW_LINE = 0.25;
+
+/**
  * Prairie peinte de la saison (`assets/sprites/scenery/<saison>.png`), à la
  * place de l'herbe vectorielle. Le ciel reste celui de `drawSky`, qui suit la
- * météo : le haut de l'image est transparent au-dessus de la ligne des
- * collines, qui dépassent un peu au-dessus de l'horizon.
+ * météo : l'image est transparente au-dessus de ses collines.
  *
- * L'image couvre toute la largeur et descend jusqu'en bas (recadrée sur les
- * côtés si besoin). Renvoie `false` sans rien dessiner quand le fichier
- * manque : l'appelant pose alors l'herbe vectorielle et son décor.
+ * L'image est calée sur sa LISIÈRE, posée à `meadowY` : tout ce que l'appelant
+ * dessine plus bas (clôture, bâtiments, enclos) se tient sur l'herbe, jamais
+ * devant les arbres du fond. Elle couvre ensuite toute la largeur et descend
+ * jusqu'en bas, recadrée sur les côtés si besoin. Renvoie `false` sans rien
+ * dessiner quand le fichier manque : l'appelant pose alors l'herbe vectorielle.
  */
 export async function drawBackdrop(
   ctx: SKRSContext2D,
   width: number,
-  horizon: number,
+  meadowY: number,
   height: number,
   season: string,
 ): Promise<boolean> {
   const image = await sprite('scenery', season);
   if (!image) return false;
-  const top = horizon - 24;
-  const scale = Math.max(width / image.width, (height - top) / image.height);
+  const band = image.height * BACKDROP_MEADOW_LINE;
+  // Assez grand pour couvrir la largeur ET, sous la lisière, toute la hauteur.
+  const scale = Math.max(width / image.width, (height - meadowY) / (image.height - band));
   const drawWidth = image.width * scale;
-  ctx.drawImage(image, (width - drawWidth) / 2, top, drawWidth, image.height * scale);
+  ctx.drawImage(image, (width - drawWidth) / 2, meadowY - band * scale, drawWidth, image.height * scale);
   return true;
 }
 

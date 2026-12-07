@@ -46,3 +46,7 @@ README.md
 
 # Poussière d'OS
 **/.DS_Store
+
+# Sprites peints : en production, ils arrivent par le dossier monté
+# (docker-compose.yml), jamais par l'image ; et le build lance les tests.
+assets/sprites/**/*.png

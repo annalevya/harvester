@@ -59,12 +59,18 @@ describe('prairie de saison', () => {
     expect(pixel(ctx, 100, 150).a).toBe(0);
   });
 
-  it("couvre jusqu'en bas sans toucher au ciel au-dessus des collines", async () => {
-    fake.images.set('scenery/summer', await solid('#2f6fdf', 120, 60));
+  it('cale sa lisière sur la hauteur demandée et couvre jusqu’en bas', async () => {
+    // 100 px de haut, lisière à 25 % : 25 rangées transparentes, puis la prairie.
+    const canvas = createCanvas(120, 100);
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#2f6fdf';
+    paint.fillRect(0, 25, 120, 75);
+    fake.images.set('scenery/summer', await loadImage(await canvas.encode('png')));
     const ctx = blank();
     expect(await drawBackdrop(ctx, 200, 60, 200, 'summer')).toBe(true);
+    expect(pixel(ctx, 100, 56).a).toBe(0);
+    expect(pixel(ctx, 100, 64)).toMatchObject({ r: 0x2f, g: 0x6f, b: 0xdf, a: 255 });
     expect(pixel(ctx, 100, 199)).toMatchObject({ r: 0x2f, g: 0x6f, b: 0xdf, a: 255 });
-    expect(pixel(ctx, 100, 20).a).toBe(0);
   });
 });
 

@@ -27,6 +27,12 @@ Le jeu d'images peintes de l'instance officielle est déposé sur le serveur dan
 est public, et la règle ci-dessus tient toujours. La sauvegarde (planches
 d'origine et script de découpe compris) vit hors du dépôt, sur le serveur.
 
+Les PNG sont aussi exclus du contexte Docker (`.dockerignore`) : l'image n'en
+contient aucun, et les tests du build, comme ceux lancés sur le serveur,
+dessinent en vectoriel (`tests/setup-env.ts` pointe `SPRITES_DIR` vers un
+dossier vide). Le chemin image a son test, sprites simulés :
+`tests/render-sprites.test.ts`.
+
 Conséquence du montage direct : **déposer les images en même temps que le code
 qui sait les afficher**, puis redémarrer le bot. Les déposer avant le
 déploiement les ferait apparaître, par morceaux, sous l'ancien rendu.
@@ -157,9 +163,13 @@ qu'il arrive, et y déposer un PNG n'a pas d'effet. La carte postale
   pas d'œil à fermer). Les pastilles et la marque de variante restent
   vectorielles.
 - **Prairie** : le ciel reste celui de `drawSky`, qui suit la météo. L'image
-  doit donc être **transparente au-dessus de la ligne des collines** ; son
-  bord haut est posé 24 px au-dessus de l'horizon, et elle couvre jusqu'en
-  bas, recadrée sur les côtés. Un **thème acheté** garde la priorité sur
+  doit donc être **transparente au-dessus de la ligne des collines**, et sa
+  **lisière** (le bas des arbres du fond) doit tomber à **25 % de sa hauteur**
+  (`BACKDROP_MEADOW_LINE`) : on ajoute au besoin des rangées transparentes en
+  haut. Le rendu pose cette lisière juste au-dessus de la clôture de `/farm`
+  (en haut des enclos sur `/animals`) : sans ce calage, la première rangée de
+  bâtiments flottait devant les arbres. L'image couvre ensuite jusqu'en bas,
+  recadrée sur les côtés. Un **thème acheté** garde la priorité sur
   `/farm` : la prairie n'est posée que sans thème. Le décor de saison
   vectoriel (fleurs, feuilles, neige) n'est dessiné qu'à défaut de prairie.
 
