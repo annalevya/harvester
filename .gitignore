@@ -14,3 +14,7 @@ out/
 
 # Worktrees git des agents d'orchestration (copies de travail transitoires)
 .claude/worktrees/
+
+# Sprites peints : déposés sur le serveur, jamais versionnés (dépôt public,
+# voir docs/05-pipeline-assets.md). Les .gitkeep des dossiers restent suivis.
+assets/sprites/**/*.png

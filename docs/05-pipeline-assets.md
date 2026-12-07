@@ -13,9 +13,23 @@ décor de saison, bâtiments, timbre de carte postale. Le résultat est propre e
 cohérent (voir `npm run render:preview`).
 
 Dès qu'un fichier PNG existe au bon chemin, il **remplace automatiquement** le
-dessin procédural. Aucune ligne de code à modifier, aucun redémarrage : le cache
-de sprites (`src/render/sprites.ts`, une entrée par fichier, absence mémorisée)
-se vide au prochain démarrage.
+dessin procédural, sans ligne de code à modifier. Le cache de sprites
+(`src/render/sprites.ts`, une entrée par fichier) mémorise aussi les
+absences, jusqu'au prochain démarrage : un PNG déposé bot en marche apparaît
+pour les seuls fichiers jamais demandés depuis le démarrage. Les images
+arrivent donc au fil de l'eau, par morceaux.
+
+### Sprites de production : sur le serveur, hors du dépôt
+
+Le jeu d'images peintes de l'instance officielle est déposé sur le serveur dans
+`assets/sprites/`, qui est **monté tel quel dans le conteneur**
+(`docker-compose.yml`, lecture seule). `.gitignore` exclut ces PNG : le dépôt
+est public, et la règle ci-dessus tient toujours. La sauvegarde (planches
+d'origine et script de découpe compris) vit hors du dépôt, sur le serveur.
+
+Conséquence du montage direct : **déposer les images en même temps que le code
+qui sait les afficher**, puis redémarrer le bot. Les déposer avant le
+déploiement les ferait apparaître, par morceaux, sous l'ancien rendu.
 
 ### L'apparence d'une culture est une donnée, pas du code
 
