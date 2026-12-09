@@ -1,5 +1,6 @@
 import { ActivityType, Client, GatewayIntentBits, Options, Partials } from 'discord.js';
 import { env } from './config/env';
+import { discordMakeRequest } from './discord-rest';
 import { moduleLogger } from './utils/logger';
 
 const log = moduleLogger('client');
@@ -59,6 +60,8 @@ export function createClient(): Client {
     partials: [Partials.Channel], // nécessaire pour envoyer des MP
     allowedMentions: { parse: ['users'], repliedUser: false },
     failIfNotExists: false,
+    // Pièces jointes encodées avant undici : voir discord-rest.ts.
+    rest: { makeRequest: discordMakeRequest },
     makeCache: Options.cacheWithLimits({
       ...Options.DefaultMakeCacheSettings,
       MessageManager: 0,
