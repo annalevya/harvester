@@ -25,6 +25,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         fonts-dejavu-core \
         fonts-noto-color-emoji \
+        fonts-noto-core \
+        fonts-wqy-microhei \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -44,11 +46,17 @@ FROM node:22-bookworm-slim AS runtime
 # `fonts-noto-color-emoji` : @napi-rs/canvas dessine déjà tous les indicateurs
 # critiques en vectoriel, mais cette police permet d'afficher de vrais emoji
 # dans les images si vous en ajoutez. `fonts-dejavu-core` fournit une police
-# texte par défaut fiable. `curl` sert au HEALTHCHECK.
+# texte par défaut fiable. `fonts-noto-core` et `fonts-wqy-microhei` (~47 Mo)
+# sont les polices de secours des pseudos décorés (꒰꒱ ୨୧ 𓆩𓆪 𝓐…) et des noms
+# en japonais, coréen ou chinois, qui sortaient en carrés : seules les familles
+# de `FALLBACK_FAMILIES` (src/render/canvas.ts) sont utilisées. `curl` sert au
+# HEALTHCHECK.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         fonts-dejavu-core \
         fonts-noto-color-emoji \
+        fonts-noto-core \
+        fonts-wqy-microhei \
         curl \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*

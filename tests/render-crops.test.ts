@@ -1,3 +1,4 @@
+import { GlobalFonts } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import { getConfig } from '../src/config';
 import { cropForms } from '../src/config/gameplay/schemas';
@@ -148,5 +149,45 @@ describe('repli emoji de la pile de polices', () => {
       if (Math.max(r, g, b) - Math.min(r, g, b) > 25) colored += 1;
     }
     expect(colored).toBeGreaterThan(50);
+  });
+});
+
+/**
+ * Pseudos décorés : « Phisostos ˗ˏˋ꒰ 🍒 ꒱ » sortait de /farm avec deux carrés
+ * « tofu », parce que ꒰ et ꒱ (syllabes yi) manquent à DejaVu Sans et qu'aucune
+ * police de secours n'était déclarée dans la pile. L'image Docker installe ces
+ * polices (build compris) : ce test y vérifie que les glyphes sont VRAIMENT
+ * dessinés. Sur une machine qui ne les a pas, il n'y a rien à prouver.
+ */
+describe('polices de secours des pseudos', () => {
+  const installed = new Set(GlobalFonts.families.map((family) => family.family));
+
+  function glyph(text: string): Buffer {
+    const { canvas, ctx } = newCanvas(48, 48);
+    ctx.font = font(28);
+    ctx.fillStyle = '#000000';
+    ctx.fillText(text, 6, 36);
+    return Buffer.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+  }
+
+  it('ne déclare que des familles présentes sur la machine', () => {
+    for (const family of fontFamily().split(', ').map((name) => name.replaceAll('"', ''))) {
+      if (family !== 'sans-serif') expect(installed.has(family), family).toBe(true);
+    }
+  });
+
+  it.skipIf(!installed.has('Noto Sans Yi'))('dessine ꒰ ꒱ ୨ 𓆩 ツ au lieu de carrés', () => {
+    const tofu = glyph('\u{10FFFD}');
+    const samples: Array<[string, string]> = [
+      ['꒰', 'Noto Sans Yi'],
+      ['꒱', 'Noto Sans Yi'],
+      ['୨', 'Noto Sans Oriya'],
+      ['𓆩', 'Noto Sans Egyptian Hieroglyphs'],
+      ['ツ', 'WenQuanYi Micro Hei'],
+    ];
+    for (const [char, family] of samples) {
+      if (!installed.has(family)) continue;
+      expect(glyph(char).equals(tofu), `${char} (${family})`).toBe(false);
+    }
   });
 });

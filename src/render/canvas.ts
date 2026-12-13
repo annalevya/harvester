@@ -96,31 +96,82 @@ function fontFamilyFromFile(file: string): string {
 }
 
 /**
+ * Polices de secours, dans l'ordre où canvas les essaie.
+ *
+ * Un pseudo Discord comme « Phisostos ˗ˏˋ꒰ 🍒 ꒱ » sortait avec des carrés
+ * « tofu » : ꒰ et ꒱ sont des syllabes yi, absentes de DejaVu Sans. Ces
+ * caractères décoratifs sont courants dans les pseudos (꒰꒱ ୨୧ 𓆩♡𓆪 ᐢ..ᐢ 𝓐 ツ
+ * ꕤ ᰔ…), et les noms en japonais, coréen ou chinois avaient le même sort. La
+ * liste couvre les 80 caractères décoratifs relevés et les écritures CJK.
+ * Elles viennent de `fonts-noto-core` et `fonts-wqy-microhei` (Dockerfile) ;
+ * une famille absente de la machine est simplement ignorée.
+ *
+ * La liste reste COURTE exprès : chaque famille de la pile ralentit chaque
+ * `measureText`/`fillText`, même pour du texte latin. Les 182 familles Noto
+ * installées mettaient 34 ms à dessiner UN pseudo décoré, contre 1 ms avec
+ * celle-ci (0,1 ms pour une ligne en latin).
+ */
+export const FALLBACK_FAMILIES = [
+  'Noto Sans Math', // ⟡ 𝓐 𝒜 𝔄 𝕬 𝐁 𝗔 𝜗
+  'Noto Sans Symbols', // ⌒
+  'Noto Sans Symbols2', // ⭑
+  'Noto Sans Yi', // ꒰ ꒱ ꒦ ꒷
+  'Noto Sans Egyptian Hieroglyphs', // 𓆩 𓆪 𓂃 𓍯
+  'Noto Sans Oriya', // ୨ ୧ ୭
+  'Noto Sans Canadian Aboriginal', // ᗢ (ᐢ ᐟ sont déjà dans DejaVu)
+  'Noto Sans Vai', // ꕤ ꔛ
+  'Noto Sans Lepcha', // ᰔ
+  'Noto Sans Mongolian', // ᡣ
+  'Noto Sans Batak', // ᯓ ᯤ
+  'Noto Sans Cham', // ꩜ ꨄ
+  'Noto Sans Tai Le', // ᥫ ᥬ
+  'Noto Serif Balinese', // ᭡ ᭄
+  'Noto Serif Tibetan', // ༉
+  'Noto Sans Bamum', // 𖤐
+  'Noto Sans Medefaidrin', // 𖹭
+  'Noto Sans Inscriptional Pahlavi', // 𐭩
+  'Noto Sans Tagbanwa', // ᝰ
+  'Noto Serif', // ⸸ ⸝
+  'WenQuanYi Micro Hei', // japonais, coréen, chinois, ︶ ︵ ﹏ ツ
+];
+
+let fontStack: string | undefined;
+
+/**
  * Famille de police à utiliser : la police du projet si présente, sinon sans-serif.
  *
  * Renvoie une PILE et non une famille unique, avec la police couleur des emoji
- * en dernier recours. C'est indispensable : `hasEmojiFont()` répond bien « oui »
+ * juste après la police de texte. C'est indispensable : `hasEmojiFont()` répond bien « oui »
  * dès que `fonts-noto-color-emoji` est installé — ce que fait l'image Docker —
  * et tout le code prend alors la branche « dessine l'emoji », mais une police de
  * texte n'a aucun glyphe emoji. Sans repli déclaré, chaque emoji sortait en
  * carré « tofu » : badges du profil, titre du graphique de marché, libellés de
  * classement. Canvas n'applique le repli que sur les familles listées ici, pas
  * sur celles simplement enregistrées dans le process.
+ *
+ * Viennent ensuite les polices de secours (`FALLBACK_FAMILIES`), pour les
+ * caractères que ni la police de texte ni les emoji ne connaissent — ceux des
+ * pseudos décorés surtout. La pile est calculée une fois : relire
+ * `GlobalFonts.families` à chaque `font()` coûte d'autant plus que l'image
+ * installe de polices.
  */
 export function fontFamily(): string {
+  if (fontStack) return fontStack;
   ensureFonts();
-  const families = GlobalFonts.families.map((family) => family.family);
+  const families = new Set(GlobalFonts.families.map((family) => family.family));
 
   let base = 'sans-serif';
   for (const preferred of ['Harvest', 'Inter', 'Nunito', 'DejaVu Sans']) {
-    if (families.includes(preferred)) {
+    if (families.has(preferred)) {
       base = preferred;
       break;
     }
   }
 
-  const emoji = families.find((family) => /emoji/i.test(family));
-  return emoji ? `"${base}", "${emoji}"` : `"${base}"`;
+  const emoji = [...families].find((family) => /emoji/i.test(family));
+  const stack = [base, ...(emoji ? [emoji] : []), ...FALLBACK_FAMILIES.filter((family) => families.has(family))];
+  fontStack = stack.map((family) => `"${family}"`).join(', ');
+  return fontStack;
 }
 
 export function font(size: number, weight: 'normal' | 'bold' = 'normal'): string {

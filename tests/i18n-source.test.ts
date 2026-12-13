@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FALLBACK_FAMILIES } from '../src/render/canvas';
 
 /**
  * Garde-fou contre le français résiduel dans l'interface.
@@ -235,8 +236,9 @@ const ALLOWED = new Set([
   // Le sélecteur de langue affiche chaque langue DANS sa propre langue.
   'Français',
   '🇫🇷 Français',
-  // Nom de police : « Sans » est ici l'abréviation de « sans serif ».
+  // Noms de police : « Sans » est ici l'abréviation de « sans serif ».
   'DejaVu Sans',
+  ...FALLBACK_FAMILIES,
 ]);
 
 /** Clés internes : namespaces de custom_id, catégories, valeurs de choix. */
